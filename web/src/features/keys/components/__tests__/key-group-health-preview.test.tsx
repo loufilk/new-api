@@ -192,7 +192,7 @@ it('requests only the explicitly opened group; closing aborts the read', async (
               ratio: 2,
             },
           ]}
-          value=''
+          selected={[]}
           onChange={choose}
           previewDetails={KeyGroupHealthPreview}
         />
@@ -347,7 +347,7 @@ it('shows the operator notice for a working group and offers the recommended one
           { ...card, id: 'near', label: 'Near' },
           { ...card, id: 'picked', label: 'Picked', ratio: 9 },
         ]}
-        value=''
+        selected={[]}
         onChange={onChange}
         statuses={{
           busy: {

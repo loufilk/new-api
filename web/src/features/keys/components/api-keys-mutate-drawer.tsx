@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { groupPlatform } from '@/features/pricing/lib/market-groups'
+import { useStatus } from '@/hooks/use-status'
 import { getUserGroups } from '@/lib/api'
 import { getAuthSessionEpoch } from '@/lib/auth-session'
 import { getCurrencyDisplay } from '@/lib/currency'
@@ -56,15 +57,23 @@ import {
   updateApiKey,
 } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import { useGroupCatalogue } from '../hooks/use-group-catalogue'
 import type { MarketKeyDraft } from '../lib/market-key-draft'
 import {
+  EMPTY_MULTI_GROUP,
+  sharedModels,
+  toggleGroup,
+  toGroupRoutes,
+} from '../lib/multi-group'
+import {
+  changesRouting,
   createFixedKeyPayload,
   expirySeconds,
   initialKeyValues,
   isLegacyApiKey,
   parseKeyIpAllowlist,
   quotaUnits,
-  type SingleGroupKeyValues,
+  type FixedKeyValues,
   updateFixedKeyPayload,
 } from '../lib/single-group-form'
 import type { ApiKey } from '../types'
@@ -75,6 +84,7 @@ import {
   type KeyGroupPreviewDetails,
   type KeyGroupStatus,
 } from './key-group-cards'
+import { KeyGroupRoutes } from './key-group-routes'
 import { KeyTransferReview } from './key-transfer-review'
 
 type ApiKeyMutateDrawerProps = {
@@ -203,7 +213,7 @@ export function ApiKeysMutateDrawer({
           <DialogDescription>
             {detail.data?.data?.pending_transfer_id
               ? t('This key is paused until you review the group transfer.')
-              : t('Choose one group for this API key.')}
+              : t('Choose the group or groups this API key uses.')}
           </DialogDescription>
         </DialogHeader>
         {content}
@@ -244,7 +254,7 @@ function ApiKeyEditor({
     draft?.group && groups.some(({ id }) => id === draft.group)
       ? draft.group
       : undefined
-  const [enteredValues, setValues] = useState<SingleGroupKeyValues>(() => ({
+  const [enteredValues, setValues] = useState<FixedKeyValues>(() => ({
     ...original,
     group: groupFromDraft ?? original.group,
   }))
@@ -263,6 +273,7 @@ function ApiKeyEditor({
   const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
   const inFlight = useRef(false)
+  const routesSection = useRef<HTMLDivElement>(null)
   const mounted = useRef(true)
   useEffect(() => {
     mounted.current = true
@@ -270,20 +281,42 @@ function ApiKeyEditor({
       mounted.current = false
     }
   }, [])
-  const set = <K extends keyof SingleGroupKeyValues>(
+  const set = <K extends keyof FixedKeyValues>(
     field: K,
-    next: SingleGroupKeyValues[K]
+    next: FixedKeyValues[K]
   ) => setValues((previous) => ({ ...previous, [field]: next }))
 
   const legacy = !!currentKey && isLegacyApiKey(currentKey)
   const authorized = groups.some(({ id }) => id === enteredValues.group)
-  const changedGroup = enteredValues.group !== original.group
+  const { multiple, multi } = enteredValues
+  const changedGroup = changesRouting(enteredValues, original)
+  const maxGroups = useStatus().status?.max_token_groups ?? 5
+  const catalogueGroups = useMemo(() => {
+    if (!multiple) return []
+    const known = new Set(groups.map(({ id }) => id))
+    return multi.routes.map(({ group }) => group).filter((id) => known.has(id))
+  }, [groups, multi, multiple])
+  const catalogue = useGroupCatalogue(catalogueGroups, userId)
+  const shared = useMemo(
+    () => sharedModels(multi, catalogue.catalogue),
+    [catalogue.catalogue, multi]
+  )
+  const routes = useMemo(() => toGroupRoutes(multi, shared), [multi, shared])
+  const emptyRoute = routes.find((route) => !route.all && !route.models.length)
+  const validRoutes =
+    routes.length > 1 &&
+    routes.length <= maxGroups &&
+    routes.length === catalogueGroups.length &&
+    !catalogue.loading &&
+    !catalogue.failed &&
+    !emptyRoute
+  const validSingleGroup =
+    authorized && groupStatuses?.[enteredValues.group]?.state !== 'offline'
   const validGroup =
-    (currentKey && !changedGroup) ||
-    (authorized && groupStatuses?.[enteredValues.group]?.state !== 'offline')
+    (currentKey && !changedGroup) || (multiple ? validRoutes : validSingleGroup)
   const validVersion =
     !legacy || !changedGroup || !!currentKey?.settings_version
-  const showModelQuery = advanced || !!draftModel
+  const showModelQuery = !multiple && (advanced || !!draftModel)
   const savedId = legacy && !changedGroup ? currentKey?.id : undefined
   const modelsAvailable = authorized || savedId !== undefined
   const models = useQuery({
@@ -325,6 +358,28 @@ function ApiKeyEditor({
         : enteredValues,
     [enteredValues, verifiedDraft]
   )
+  function chooseMultiple(next: boolean) {
+    if (next === multiple) return
+    setDraftModel(undefined)
+    setValues(() => {
+      if (!next || values.multi.routes.length || !authorized) {
+        return { ...values, multiple: next }
+      }
+      // Keep the group and any model restriction already chosen, so that
+      // switching never lets the key call more than it could before.
+      const { group, modelLimited, models: limits } = values
+      return {
+        ...values,
+        multiple: true,
+        multi: {
+          ...EMPTY_MULTI_GROUP,
+          routes: [
+            { group, all: !modelLimited, models: modelLimited ? limits : [] },
+          ],
+        },
+      }
+    })
+  }
   function editModelLimit(next: boolean, choices: string[]) {
     setDraftModel(undefined)
     setValues((previous) => ({
@@ -390,7 +445,8 @@ function ApiKeyEditor({
         values,
         original,
         quotaPerUSD,
-        nowSeconds()
+        nowSeconds(),
+        multiple && changedGroup ? routes : undefined
       )
       if (Object.keys(payload).length === 2) {
         inFlight.current = false
@@ -423,7 +479,12 @@ function ApiKeyEditor({
     try {
       requireServerSuccess(
         await createApiKey(
-          createFixedKeyPayload(values, quotaPerUSD, nowSeconds())
+          createFixedKeyPayload(
+            values,
+            quotaPerUSD,
+            nowSeconds(),
+            multiple ? routes : undefined
+          )
         )
       )
       if (!active()) return
@@ -520,15 +581,26 @@ function ApiKeyEditor({
       </div>
       {legacy && (
         <div className='rounded-md border p-3 text-xs' role='note'>
-          {t(
-            'This key uses legacy routing. Leave the group unchanged to keep its current routing. Selecting a group switches the key to that group only.'
-          )}
+          {multiple
+            ? t(
+                'This key uses legacy routing. Saving replaces it with the groups below.'
+              )
+            : t(
+                'This key uses legacy routing. Leave the group unchanged to keep its current routing. Selecting a group switches the key to that group only.'
+              )}
           {changedGroup && (
             <Button
               type='button'
               variant='ghost'
               size='xs'
-              onClick={() => set('group', original.group)}
+              onClick={() =>
+                setValues((previous) => ({
+                  ...previous,
+                  group: original.group,
+                  multiple: original.multiple,
+                  multi: original.multi,
+                }))
+              }
             >
               {t('Keep current routing')}
             </Button>
@@ -572,17 +644,83 @@ function ApiKeyEditor({
           </Button>
         </div>
       )}
+      <div className='space-y-1.5'>
+        <div
+          role='group'
+          aria-label={t('Groups for this key')}
+          className='flex flex-wrap gap-1.5'
+        >
+          {[false, true].map((several) => (
+            <Button
+              key={String(several)}
+              type='button'
+              size='sm'
+              variant={several === multiple ? 'default' : 'secondary'}
+              className='rounded-full px-3'
+              aria-pressed={several === multiple}
+              // A catalogue model must first be tied to its group or discarded.
+              disabled={
+                busy ||
+                unavailableInitialGroup ||
+                (!!draftModel && !verifiedDraft)
+              }
+              onClick={() => chooseMultiple(several)}
+            >
+              {several ? t('Several groups') : t('One group')}
+            </Button>
+          ))}
+        </div>
+        <p className='text-muted-foreground text-xs'>
+          {multiple
+            ? t(
+                'One key calls models from several groups. Each model always uses one group and its rate.'
+              )
+            : t('Every model of this key uses the same group and rate.')}
+        </p>
+      </div>
       <KeyGroupCards
         groups={groups}
-        value={values.group}
+        selected={
+          multiple ? multi.routes.map(({ group }) => group) : [values.group]
+        }
+        multiple={multiple}
+        full={multi.routes.length >= maxGroups}
         previewDetails={previewDetails}
         statuses={groupStatuses}
         disabled={busy || draftPending}
         onChange={(group) => {
+          if (multiple) {
+            set('multi', toggleGroup(multi, group))
+            return
+          }
           set('group', group)
           if (draftModel) setUnavailableInitialGroup(false)
         }}
       />
+      {multiple && (
+        <div ref={routesSection}>
+          <KeyGroupRoutes
+            draft={multi}
+            groups={groups}
+            catalogue={catalogue.catalogue}
+            shared={shared}
+            loading={catalogue.loading}
+            failed={catalogue.failed}
+            disabled={busy}
+            onChange={(next) => set('multi', next)}
+            onRetry={catalogue.retry}
+          />
+        </div>
+      )}
+      {multiple && emptyRoute && !catalogue.loading && (
+        <p role='status' className='text-destructive text-xs'>
+          {t('Select at least one model for group {{group}}', {
+            group:
+              groups.find(({ id }) => id === emptyRoute.group)?.label ??
+              emptyRoute.group,
+          })}
+        </p>
+      )}
       <div className='space-y-3 rounded-md border px-3 py-2.5'>
         <Button
           type='button'
@@ -626,7 +764,7 @@ function ApiKeyEditor({
                   </p>
                 )}
             </div>
-            {(!legacy || changedGroup) && (
+            {!multiple && (!legacy || changedGroup) && (
               <div className='space-y-1'>
                 <div className='flex items-center justify-between gap-2'>
                   <Label htmlFor='fixed-key-transfer'>
@@ -646,20 +784,22 @@ function ApiKeyEditor({
                 </p>
               </div>
             )}
-            <div className='flex items-center justify-between gap-2'>
-              <Label htmlFor='fixed-key-model-limit'>
-                {t('Model limits enabled')}
-              </Label>
-              <Switch
-                id='fixed-key-model-limit'
-                checked={values.modelLimited}
-                disabled={busy || draftPending || draftRejected}
-                onCheckedChange={(checked) =>
-                  editModelLimit(checked, values.models)
-                }
-              />
-            </div>
-            {values.modelLimited && (
+            {!multiple && (
+              <div className='flex items-center justify-between gap-2'>
+                <Label htmlFor='fixed-key-model-limit'>
+                  {t('Model limits enabled')}
+                </Label>
+                <Switch
+                  id='fixed-key-model-limit'
+                  checked={values.modelLimited}
+                  disabled={busy || draftPending || draftRejected}
+                  onCheckedChange={(checked) =>
+                    editModelLimit(checked, values.models)
+                  }
+                />
+              </div>
+            )}
+            {!multiple && values.modelLimited && (
               <div className='grid gap-1.5'>
                 <Label>{t('Model allowlist')}</Label>
                 <MultiSelect
@@ -759,7 +899,23 @@ function ApiKeyEditor({
       aria-busy={busy}
     >
       {fields}
-      <DialogFooter className='m-0 shrink-0 flex-row gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6'>
+      <DialogFooter className='m-0 shrink-0 flex-row flex-wrap items-center gap-2 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6'>
+        {multiple && shared.length > 0 && (
+          // The choices sit below the group list; a default must not go unseen.
+          <Button
+            type='button'
+            variant='link'
+            className='me-auto h-auto min-h-8 basis-full justify-start px-0 text-start whitespace-normal sm:basis-auto'
+            onClick={() =>
+              routesSection.current?.scrollIntoView({ block: 'start' })
+            }
+          >
+            {t(
+              'Models in more than one group: {{count}}. Check which group each one uses.',
+              { count: shared.length }
+            )}
+          </Button>
+        )}
         <Button
           type='button'
           variant='outline'

@@ -53,6 +53,15 @@ type responsesWSCreateEvent struct {
 	Request  common.RawMessage `json:"response,omitempty"`
 }
 
+type responsesWSModelContextKey struct{}
+
+// ResponsesWSRequestModel returns the model of the response.create event behind
+// this request. The limiter runs before the event is relayed and needs it.
+func ResponsesWSRequestModel(c *gin.Context) string {
+	name, _ := c.Request.Context().Value(responsesWSModelContextKey{}).(string)
+	return name
+}
+
 type responsesWSCreateRequest struct {
 	Request  dto.OpenAIResponsesRequest
 	Body     []byte
@@ -230,7 +239,7 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 		s.stateMu.Unlock()
 		s.clientWriteMu.Unlock()
 	}()
-	request := s.request.Clone(s.ctx)
+	request := s.request.Clone(context.WithValue(s.ctx, responsesWSModelContextKey{}, create.Request.Model))
 	request.Body = io.NopCloser(bytes.NewReader(message))
 	request.ContentLength = int64(len(message))
 	request.Header.Set("Content-Type", "application/json")

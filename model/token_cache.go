@@ -23,7 +23,10 @@ func (token Token) cacheMAC() (string, error) {
 		AutoGroups     string
 		CacheRevision  int64
 		CacheExpiresAt int64
-	}{token, token.AutoGroups, token.CacheRevision, token.CacheExpiresAt})
+		// Omitted when empty so other keys keep one signature across nodes
+		// that do and do not know the column.
+		GroupRoutes string `json:",omitempty"`
+	}{token, token.AutoGroups, token.CacheRevision, token.CacheExpiresAt, token.GroupRoutes})
 }
 
 func getTokenCacheKey(key string) string {
@@ -144,7 +147,7 @@ redis.call('HSET', KEYS[1],
   'CreatedTime', ARGV[5], 'ExpiredTime', ARGV[7],
   'UnlimitedQuota', ARGV[8], 'ModelLimitsEnabled', ARGV[9], 'ModelLimits', ARGV[10],
   'AllowIps', ARGV[11], 'Group', ARGV[12], 'CrossGroupRetry', ARGV[13],
-  'AutoGroups', ARGV[14],
+  'AutoGroups', ARGV[14], 'GroupRoutes', ARGV[33],
   'AllowUserQuotaQuery', ARGV[17], 'CacheRevision', ARGV[19],
   'SmartRouting', ARGV[22], 'RoutingStrategy', ARGV[23],
   'NoRetryWithinGroup', ARGV[24], 'ProjectLabel', ARGV[25],
@@ -171,6 +174,7 @@ return 1`
 		strconv.FormatBool(token.SmartRouting), token.RoutingStrategy,
 		strconv.FormatBool(token.NoRetryWithinGroup), token.ProjectLabel,
 		token.CacheExpiresAt, mac, strconv.FormatBool(repair), existing.CacheMAC, token.DailyQuota, strconv.FormatBool(token.AutoTransfer), token.PendingTransferID,
+		token.GroupRoutes,
 	).Int()
 	if err == nil && result == -1 {
 		return 0, ErrPermissionCacheStale
@@ -198,6 +202,10 @@ func cacheGetTokenByKey(key string) (*Token, error) {
 	mac, err := token.cacheMAC()
 	if err != nil || !validAuthCacheMAC(mac, token.CacheMAC, token.CacheExpiresAt) {
 		return nil, fmt.Errorf("token cache integrity check failed")
+	}
+	if _, err := token.GetGroupRoutes(); err != nil {
+		// A node without the column published this entry; read the database.
+		return nil, err
 	}
 	return &token, nil
 }

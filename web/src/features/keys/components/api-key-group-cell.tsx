@@ -22,12 +22,69 @@ import { TruncatedCell } from '@/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { toIntlLocale } from '@/i18n/languages'
 
+import type { ApiKeyGroupRoute } from '../types'
+
+type GroupInfo = { ratio: number | string; label?: string }
+
 type ApiKeyGroupCellProps = {
   group: string
   label?: string
   autoGroups?: string[]
   smartRouting?: boolean
   ratio?: number | string
+}
+
+/** Every group of the key with its rate and what the key may call there. */
+export function ApiKeyGroupRoutesCell(props: {
+  routes: readonly ApiKeyGroupRoute[]
+  groups: Readonly<Record<string, GroupInfo>>
+}) {
+  const { t, i18n } = useTranslation()
+  const rate = new Intl.NumberFormat(
+    toIntlLocale(i18n.resolvedLanguage || i18n.language),
+    { maximumFractionDigits: 8 }
+  )
+  const names = props.routes.map(
+    ({ group }) => props.groups[group]?.label || group
+  )
+  return (
+    <TruncatedCell
+      className='w-full'
+      tabIndex={0}
+      tooltipClassName='break-all'
+      tooltipContent={
+        <ul>
+          {props.routes.map((route, index) => {
+            const ratio = props.groups[route.group]?.ratio
+            return (
+              <li key={route.group}>
+                {[
+                  names[index],
+                  typeof ratio === 'number' && `${rate.format(ratio)}×`,
+                  route.all
+                    ? t('All models')
+                    : t('Chosen models: {{count}}', {
+                        count: route.models.length,
+                      }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </li>
+            )
+          })}
+        </ul>
+      }
+    >
+      <span className='flex min-w-0 items-center gap-2'>
+        <Badge variant='secondary' className='shrink-0'>
+          {t('{{count}} groups', { count: props.routes.length })}
+        </Badge>
+        <span className='text-muted-foreground min-w-0 truncate text-xs'>
+          {names.join(' · ')}
+        </span>
+      </span>
+    </TruncatedCell>
+  )
 }
 
 export function ApiKeyGroupCell({

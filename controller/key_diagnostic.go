@@ -85,7 +85,7 @@ func GetKeyDiagnosticOptions(c *gin.Context) {
 	}
 	var tokens []model.Token
 	// Read only non-secret columns, scoped to the dashboard identity.
-	if err := model.DB.WithContext(c.Request.Context()).Select("id", "user_id", "name", "status", "expired_time", "remain_quota", "unlimited_quota", "allow_ips", "group", "smart_routing", "routing_strategy", "auto_groups").Where("user_id = ? AND status = ?", identity.UserID, common.TokenStatusEnabled).Order("id DESC").Find(&tokens).Error; err != nil {
+	if err := model.DB.WithContext(c.Request.Context()).Select("id", "user_id", "name", "status", "expired_time", "remain_quota", "unlimited_quota", "allow_ips", "group", "smart_routing", "routing_strategy", "auto_groups", "group_routes").Where("user_id = ? AND status = ?", identity.UserID, common.TokenStatusEnabled).Order("id DESC").Find(&tokens).Error; err != nil {
 		keyDiagnosticError(c, 503, "catalogue_unavailable")
 		return
 	}
@@ -128,14 +128,9 @@ func keyDiagnosticModels(c *gin.Context, tokenID, owner int) (*model.Token, []st
 		keyDiagnosticError(c, 403, "token_unavailable")
 		return nil, nil, false
 	}
-	groups, err := service.GetTokenEffectiveGroupsForUser(c.Request.Context(), owner, user.Group, token)
-	if err != nil {
-		keyDiagnosticError(c, 503, "catalogue_unavailable")
-		return nil, nil, false
-	}
 	allowsChat := model.NewPlaygroundChannelFilter(constant.EndpointTypeOpenAI)
 	limits := token.GetModelLimitsMap()
-	models, err := getRoutableModelsForGroups(user, groups, func(ch *model.Channel, name string) bool {
+	models, err := getRoutableModelsForToken(c, user, token, func(ch *model.Channel, name string) bool {
 		return diagnosticChannelSupported(ch.Type) && allowsChat(ch, name) && (!token.ModelLimitsEnabled || middleware.TokenModelLimitAllows(limits, name))
 	})
 	if err != nil {

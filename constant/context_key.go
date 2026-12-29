@@ -49,6 +49,8 @@ const (
 	ContextKeyTokenModelLimit         ContextKey = "token_model_limit"
 	ContextKeyTokenCrossGroupRetry    ContextKey = "token_cross_group_retry"
 	ContextKeyTokenAutoGroups         ContextKey = "token_auto_groups"
+	ContextKeyTokenGroupRoutes        ContextKey = "token_group_routes"
+	ContextKeyTokenRouteBound         ContextKey = "token_route_bound"
 	ContextKeyTokenSmartRouting       ContextKey = "token_smart_routing"
 	ContextKeyTokenRoutingStrategy    ContextKey = "token_routing_strategy"
 	ContextKeyTokenNoRetryWithinGroup ContextKey = "token_no_retry_within_group"

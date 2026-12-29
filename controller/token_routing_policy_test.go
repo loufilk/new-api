@@ -218,7 +218,7 @@ func TestTokenRequestPreservesLegacyWithoutExplicitAdoption(t *testing.T) {
 			SmartRouting: true, Group: "restricted", AutoGroups: `["restricted"]`,
 			NoRetryWithinGroup: true, RemainQuota: 73, UsedQuota: 19, CacheRevision: 3}
 		before := token
-		require.NoError(t, request.applySingleGroupSettings(&token, false))
+		require.NoError(t, request.applyGroupSettings(&token, false))
 		assert.Equal(t, before, token)
 	}
 }

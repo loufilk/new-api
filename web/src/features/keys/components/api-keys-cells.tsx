@@ -145,17 +145,19 @@ export function ModelLimitsCell(props: ApiKeyRestrictionProps) {
   const models = props.apiKey.model_limits_enabled
     ? (props.apiKey.model_limits || '').split(',').filter(Boolean)
     : []
+  let emptyLabel = t('Unlimited')
+  if (props.apiKey.model_limits_enabled) {
+    emptyLabel = t('{{count}} models', { count: 0 })
+  } else if (props.apiKey.group_routes?.some((route) => !route.all)) {
+    emptyLabel = t('Set per group')
+  }
 
   return (
     <ApiKeyRestrictionCell
       items={models}
       label={t('{{count}} models', { count: models.length })}
       title={t('Models')}
-      emptyLabel={
-        props.apiKey.model_limits_enabled
-          ? t('{{count}} models', { count: 0 })
-          : t('Unlimited')
-      }
+      emptyLabel={emptyLabel}
       detailsTrigger={props.detailsTrigger}
     />
   )

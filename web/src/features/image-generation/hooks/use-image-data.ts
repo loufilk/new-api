@@ -48,6 +48,7 @@ export function useImageData() {
       selectedKey?.id ?? null,
       group,
       selectedKey?.auto_groups ?? null,
+      selectedKey?.group_routes ?? null,
       selectedKey?.model_limits_enabled ?? false,
       selectedKey?.model_limits ?? '',
     ],

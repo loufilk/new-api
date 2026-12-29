@@ -119,6 +119,8 @@ export function auditFieldLabel(key: string, t: TFunction): string {
       return t('Allow querying user quota')
     case 'auto_groups':
       return t('Auto Group Chain')
+    case 'group_routes':
+      return t('Groups of this key')
     case 'cross_group_retry':
       return t('Cross-group retry')
     case 'sourceId':

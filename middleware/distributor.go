@@ -103,6 +103,11 @@ func Distribute() func(c *gin.Context) {
 			}
 		}
 		if pinned || shouldSelectChannel {
+			// An origin task keeps the group it was created in, which the pin
+			// checks against this key's groups.
+			if originPinned := pinned && pin.Source == taskdto.PinSourceOriginTask; !originPinned && !bindTokenGroupRoute(c, modelRequest.Model) {
+				return
+			}
 			usingGroup := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
 			var selectErr *service.ChannelSelectError
 			if value, exists := c.Get(contextKeyTaskPluginEndpointSelection); exists && !pinned {
@@ -156,7 +161,7 @@ func Distribute() func(c *gin.Context) {
 			// Polling and other channel-free operations still need the model context.
 			common.SetContextKey(c, constant.ContextKeyOriginalModel, modelRequest.Model)
 		}
-		c.Next()
+		nextWithinModelRateLimit(c)
 		if channel != nil && c.Writer != nil && c.Writer.Status() < http.StatusBadRequest && c.Request.Context().Err() == nil {
 			policy := service.RequestPolicy(c)
 			if policy.AffinityEligible && !policy.FinalLogged {
@@ -164,6 +169,36 @@ func Distribute() func(c *gin.Context) {
 					service.RecordChannelAffinity(c, policy.AttemptChannelID)
 				}
 			}
+		}
+	}
+}
+
+// bindTokenGroupRoute fixes the group of a per-model key for this request, or
+// writes the refusal. Other keys pass unchanged.
+func bindTokenGroupRoute(c *gin.Context, modelName string) bool {
+	group, err := service.BindTokenGroupRoute(c, modelName)
+	if errors.Is(err, service.ErrTokenModelNotRouted) {
+		group, err = service.BindUnavailableTokenGroupRoute(c, modelName)
+	}
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, service.ErrTokenModelNotRouted):
+		abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgDistributorTokenModelForbidden, map[string]any{"Model": modelName}))
+	case errors.Is(err, service.ErrTokenGroupForbidden):
+		abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": group}))
+	default:
+		abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgGroupConfigChanged), "group_config_changed")
+	}
+	return false
+}
+
+// BindTokenGroupRoute lets a transport that knows the model before the request
+// limiter fix the group of a per-model key there.
+func BindTokenGroupRoute(modelName func(*gin.Context) string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if !service.TokenGroupRouteBindingPending(c) || bindTokenGroupRoute(c, modelName(c)) {
+			c.Next()
 		}
 	}
 }

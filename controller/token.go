@@ -47,22 +47,23 @@ type tokenRequest struct {
 	AutoTransfer *bool `json:"auto_transfer"`
 	DailyQuota   *int  `json:"daily_quota"`
 	model.Token
-	ExpectedVersion    *int64               `json:"expected_version"`
-	Name               *string              `json:"name"`
-	ExpiredTime        *int64               `json:"expired_time"`
-	UnlimitedQuota     *bool                `json:"unlimited_quota"`
-	ModelLimitsEnabled *bool                `json:"model_limits_enabled"`
-	ModelLimits        *string              `json:"model_limits"`
-	AllowIps           *string              `json:"allow_ips"`
-	AutoGroups         tokenAutoGroupsInput `json:"auto_groups"`
-	AutoGroupsMode     string               `json:"auto_groups_mode"`
-	Group              *string              `json:"group"`
-	CrossGroupRetry    *bool                `json:"cross_group_retry"`
-	SmartRouting       *bool                `json:"smart_routing"`
-	RoutingStrategy    *string              `json:"routing_strategy"`
-	NoRetryWithinGroup *bool                `json:"no_retry_within_group"`
-	ProjectLabel       *string              `json:"project_label"`
-	RemainQuota        *int                 `json:"remain_quota"`
+	ExpectedVersion    *int64                 `json:"expected_version"`
+	Name               *string                `json:"name"`
+	ExpiredTime        *int64                 `json:"expired_time"`
+	UnlimitedQuota     *bool                  `json:"unlimited_quota"`
+	ModelLimitsEnabled *bool                  `json:"model_limits_enabled"`
+	ModelLimits        *string                `json:"model_limits"`
+	AllowIps           *string                `json:"allow_ips"`
+	AutoGroups         tokenAutoGroupsInput   `json:"auto_groups"`
+	AutoGroupsMode     string                 `json:"auto_groups_mode"`
+	GroupRoutes        model.TokenGroupRoutes `json:"group_routes"`
+	Group              *string                `json:"group"`
+	CrossGroupRetry    *bool                  `json:"cross_group_retry"`
+	SmartRouting       *bool                  `json:"smart_routing"`
+	RoutingStrategy    *string                `json:"routing_strategy"`
+	NoRetryWithinGroup *bool                  `json:"no_retry_within_group"`
+	ProjectLabel       *string                `json:"project_label"`
+	RemainQuota        *int                   `json:"remain_quota"`
 	// 指针区分“未传”和显式 false：新建时未传即开启，更新时未传则保留原值。
 	AllowUserQuotaQuery *bool `json:"allow_user_quota_query"`
 }
@@ -99,7 +100,26 @@ func (request *tokenRequest) applyEditableFields(token *model.Token) {
 	}
 }
 
-func (request *tokenRequest) applySingleGroupSettings(token *model.Token, creating bool) error {
+// applyGroupRoutes replaces the key's whole group assignment. Omission keeps
+// it, and a request for a single group clears it.
+func (request *tokenRequest) applyGroupRoutes(token *model.Token) error {
+	if request.Group != nil {
+		return common.NewMessage("Invalid parameters")
+	}
+	routes, err := model.NormalizeTokenGroupRoutes(request.GroupRoutes, service.MaxTokenGroupRoutes())
+	if err != nil {
+		return err
+	}
+	return token.SetGroupRoutes(routes)
+}
+
+func (request *tokenRequest) applyGroupSettings(token *model.Token, creating bool) error {
+	if len(request.GroupRoutes) > 0 {
+		if err := request.applyGroupRoutes(token); err != nil {
+			return err
+		}
+		creating = false
+	}
 	if (creating && request.Group == nil) || (request.Group != nil && strings.TrimSpace(*request.Group) == "") {
 		return common.NewMessage("Please select a group")
 	}
@@ -110,12 +130,13 @@ func (request *tokenRequest) applySingleGroupSettings(token *model.Token, creati
 		len(request.AutoGroups.Groups) > 0 || request.AutoGroupsMode != "" {
 		return common.NewMessage("Please select a single group")
 	}
-	legacy := token.SmartRouting || token.Group == "auto" || token.Group == ""
+	legacy := token.SmartRouting || token.Group == "" || token.Group == "auto" && !token.UsesGroupRoutes()
 	if request.Group != nil {
 		token.Group = *request.Group
 		token.SmartRouting = false
 		token.CrossGroupRetry = false
 		token.AutoGroups = ""
+		token.GroupRoutes = ""
 		token.RoutingStrategy = "auto"
 	} else if legacy && (request.NoRetryWithinGroup != nil || request.SmartRouting != nil ||
 		request.CrossGroupRetry != nil || request.RoutingStrategy != nil || request.AutoGroups.Set) {
@@ -138,6 +159,8 @@ type tokenResponse struct {
 	SettingsVersion int64    `json:"settings_version"`
 	EffectiveStatus int      `json:"effective_status"`
 	AutoGroups      []string `json:"auto_groups"`
+	// GroupRoutes is null unless the key assigns groups per model.
+	GroupRoutes model.TokenGroupRoutes `json:"group_routes"`
 }
 
 func maxTokenQuota() int {
@@ -165,7 +188,11 @@ func buildMaskedTokenResponse(token *model.Token) *tokenResponse {
 	if len(autoGroups) == 0 {
 		autoGroups = nil
 	}
-	return &tokenResponse{Token: &maskedToken, DailyUsedQuota: token.DailyUsedQuota, DailyResetAt: token.DailyResetAt, AutoGroups: autoGroups, SettingsVersion: token.CacheRevision, EffectiveStatus: token.EffectiveStatus(common.GetTimestamp())}
+	groupRoutes, err := token.GetGroupRoutes()
+	if err != nil {
+		common.SysError(common.LogText("failed to parse group routes for token %d: %v", token.Id, err))
+	}
+	return &tokenResponse{GroupRoutes: groupRoutes, Token: &maskedToken, DailyUsedQuota: token.DailyUsedQuota, DailyResetAt: token.DailyResetAt, AutoGroups: autoGroups, SettingsVersion: token.CacheRevision, EffectiveStatus: token.EffectiveStatus(common.GetTimestamp())}
 }
 
 func buildMaskedTokenResponses(tokens []*model.Token) []*tokenResponse {
@@ -192,12 +219,19 @@ func validateTokenRequestRoutingScope(c *gin.Context, token *model.Token) bool {
 		common.ApiError(c, err)
 		return false
 	}
-	err = service.ValidateTokenRoutingScopeForUser(c.Request.Context(), c.GetInt("id"), userGroup, token)
+	group := token.Group
+	if routes, routesErr := token.GetGroupRoutes(); routesErr != nil {
+		err = routesErr
+	} else if routes != nil {
+		group, err = service.ValidateTokenGroupRoutesForSave(c.Request.Context(), c.GetInt("id"), userGroup, routes)
+	} else {
+		err = service.ValidateTokenRoutingScopeForUser(c.Request.Context(), c.GetInt("id"), userGroup, token)
+	}
 	switch {
 	case err == nil:
 		return true
 	case errors.Is(err, service.ErrTokenGroupForbidden):
-		common.ApiErrorI18n(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": token.Group})
+		common.ApiErrorI18n(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": group})
 	case errors.Is(err, service.ErrTokenGroupDeprecated):
 		common.ApiErrorI18n(c, i18n.MsgAuthTokenGroupDeprecated, map[string]any{"Group": token.Group})
 	default:
@@ -388,6 +422,32 @@ func getRoutableModelsForGroups(user *model.UserBase, groups []string, allow fun
 	if err != nil {
 		return nil, err
 	}
+	return routableModelNames(user, abilities, allow)
+}
+
+// getRoutableModelsForToken lists what the key can really call. A per-model key
+// reaches a model only through the group assigned to it, so a channel of its
+// other groups must not add the name or satisfy the protocol check.
+func getRoutableModelsForToken(c *gin.Context, user *model.UserBase, token *model.Token, allow func(*model.Channel, string) bool) ([]string, error) {
+	groups, err := service.GetTokenEffectiveGroupsForUser(c.Request.Context(), user.Id, user.Group, token)
+	if err != nil {
+		return nil, err
+	}
+	abilities, err := model.GetEnabledAbilitiesWithChannelsForGroups(groups)
+	if err != nil {
+		return nil, err
+	}
+	routes, err := token.GetGroupRoutes()
+	if err != nil {
+		return nil, err
+	}
+	if routes != nil {
+		abilities = routes.FilterAbilities(abilities)
+	}
+	return routableModelNames(user, abilities, allow)
+}
+
+func routableModelNames(user *model.UserBase, abilities []model.AbilityWithChannel, allow func(*model.Channel, string) bool) ([]string, error) {
 	if len(abilities) == 0 {
 		return []string{}, nil
 	}
@@ -543,14 +603,8 @@ func respondWithTokenModels(c *gin.Context, allow func(*model.Channel, string) b
 		common.ApiError(c, err)
 		return
 	}
-	groups, err := service.GetTokenEffectiveGroupsForUser(c.Request.Context(), userID, user.Group, token)
-	if err != nil {
-		common.ApiError(c, err)
-		return
-	}
-
 	modelLimit := token.GetModelLimitsMap()
-	models, err := getRoutableModelsForGroups(user, groups, func(channel *model.Channel, modelName string) bool {
+	models, err := getRoutableModelsForToken(c, user, token, func(channel *model.Channel, modelName string) bool {
 		if token.ModelLimitsEnabled && !middleware.TokenModelLimitAllows(modelLimit, modelName) {
 			return false
 		}
@@ -703,7 +757,7 @@ func AddToken(c *gin.Context) {
 		common.ApiErrorI18n(c, i18n.MsgInvalidParams)
 		return
 	}
-	if err := request.applySingleGroupSettings(&token, true); err != nil {
+	if err := request.applyGroupSettings(&token, true); err != nil {
 		common.ApiError(c, err)
 		return
 	}
@@ -761,6 +815,7 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 		AutoGroups:         token.AutoGroups,
+		GroupRoutes:        token.GroupRoutes,
 		SmartRouting:       token.SmartRouting,
 		RoutingStrategy:    token.RoutingStrategy,
 		NoRetryWithinGroup: token.NoRetryWithinGroup,
@@ -861,11 +916,11 @@ func UpdateToken(c *gin.Context) {
 	if statusOnly != "" {
 		cleanToken.Status = token.Status
 	} else {
-		if err := request.applySingleGroupSettings(cleanToken, false); err != nil {
+		if err := request.applyGroupSettings(cleanToken, false); err != nil {
 			common.ApiError(c, err)
 			return
 		}
-		if request.Group != nil && (previous.SmartRouting || previous.Group == "auto" || previous.Group == "") && request.ExpectedVersion == nil {
+		if (request.Group != nil || len(request.GroupRoutes) > 0) && (previous.SmartRouting || previous.Group == "auto" || previous.Group == "") && request.ExpectedVersion == nil {
 			// An old client must not convert a rolling configuration without
 			// explicitly adopting a group against the settings it just read.
 			common.ApiErrorStatus(c, http.StatusConflict, model.ErrTokenSettingsChanged)
@@ -894,7 +949,7 @@ func UpdateToken(c *gin.Context) {
 		if request.AllowUserQuotaQuery != nil {
 			cleanToken.AllowUserQuotaQuery = *request.AllowUserQuotaQuery
 		}
-		if request.Group != nil && !validateTokenRequestRoutingScope(c, cleanToken) {
+		if (request.Group != nil || len(request.GroupRoutes) > 0) && !validateTokenRequestRoutingScope(c, cleanToken) {
 			return
 		}
 	}
@@ -919,6 +974,9 @@ func UpdateToken(c *gin.Context) {
 		previous.Status, err = cleanToken.UpdateStatusAtGroupConfigVersion(c.GetInt64("auth_version"), guard.Version, func(current *model.Token) error {
 			if current.SmartRouting {
 				return nil
+			}
+			if current.UsesGroupRoutes() {
+				return service.ValidateTokenGroupRoutesWithGrants(userGroup, grants, current)
 			}
 			if current.Group == "" && model.IsExclusiveGroup(userGroup) {
 				return service.ErrTokenGroupForbidden
@@ -995,6 +1053,7 @@ func UpdateToken(c *gin.Context) {
 			{"group", previous.Group != cleanToken.Group},
 			{"cross_group_retry", previous.CrossGroupRetry != cleanToken.CrossGroupRetry},
 			{"auto_groups", previous.AutoGroups != cleanToken.AutoGroups},
+			{"group_routes", previous.GroupRoutes != cleanToken.GroupRoutes},
 			{"smart_routing", previous.SmartRouting != cleanToken.SmartRouting},
 			{"routing_strategy", previous.RoutingStrategy != cleanToken.RoutingStrategy},
 			{"no_retry_within_group", previous.NoRetryWithinGroup != cleanToken.NoRetryWithinGroup},

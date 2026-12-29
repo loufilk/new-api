@@ -18,13 +18,26 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { Address4, Address6 } from 'ip-address'
 
-import type { ApiKey, ApiKeyFormData, ApiKeyUpdateData } from '../types'
+import type {
+  ApiKey,
+  ApiKeyFormData,
+  ApiKeyGroupRoute,
+  ApiKeyUpdateData,
+} from '../types'
+import {
+  draftFromGroupRoutes,
+  EMPTY_MULTI_GROUP,
+  type MultiGroupDraft,
+} from './multi-group'
 
 const daySeconds = 86_400
 
-export type SingleGroupKeyValues = {
+export type FixedKeyValues = {
   name: string
   group: string
+  /** The key uses `multi` instead of `group`. */
+  multiple: boolean
+  multi: MultiGroupDraft
   dailyQuota: string
   autoTransfer: boolean
   quota: string
@@ -35,7 +48,12 @@ export type SingleGroupKeyValues = {
   allowUserQuotaQuery: boolean
 }
 
+export function isMultiGroupApiKey(key: ApiKey) {
+  return !!key.group_routes?.length
+}
+
 export function isLegacyApiKey(key: ApiKey) {
+  if (isMultiGroupApiKey(key)) return false
   return !key.group || key.group === 'auto' || key.smart_routing === true
 }
 
@@ -43,10 +61,15 @@ export function initialKeyValues(
   key: ApiKey | undefined,
   quotaPerUSD: number,
   nowSeconds: number
-): SingleGroupKeyValues {
+): FixedKeyValues {
+  const multiple = !!key && isMultiGroupApiKey(key)
   return {
     name: key?.name ?? '',
-    group: key && !isLegacyApiKey(key) ? (key.group ?? '') : '',
+    group: key && !multiple && !isLegacyApiKey(key) ? (key.group ?? '') : '',
+    multiple,
+    multi: multiple
+      ? draftFromGroupRoutes(key.group_routes ?? [])
+      : EMPTY_MULTI_GROUP,
     dailyQuota: key?.daily_quota ? String(key.daily_quota / quotaPerUSD) : '',
     autoTransfer: key?.auto_transfer ?? false,
     quota:
@@ -104,23 +127,40 @@ export function parseKeyIpAllowlist(raw: string): string | undefined {
   return [...new Set(entries)].join('\n')
 }
 
+/**
+ * Whether the edit changes which groups the key uses. `multi` is replaced, never
+ * changed in place, so an untouched assignment is the same object.
+ */
+export function changesRouting(
+  values: FixedKeyValues,
+  original: FixedKeyValues
+) {
+  if (values.multiple !== original.multiple) return true
+  return values.multiple
+    ? values.multi !== original.multi
+    : values.group !== original.group
+}
+
+/** `routes` is the assignment of a key with several groups. */
 export function createFixedKeyPayload(
-  values: SingleGroupKeyValues,
+  values: FixedKeyValues,
   quotaPerUSD: number,
-  nowSeconds: number
+  nowSeconds: number,
+  routes?: ApiKeyGroupRoute[]
 ): ApiKeyFormData {
   return {
     name: values.name.trim(),
-    group: values.group,
+    ...(routes ? { group_routes: routes } : { group: values.group }),
     ...(values.dailyQuota.trim()
       ? { daily_quota: quotaUnits(values.dailyQuota, quotaPerUSD) }
       : {}),
-    ...(values.autoTransfer ? { auto_transfer: true } : {}),
+    ...(values.autoTransfer && !routes ? { auto_transfer: true } : {}),
     remain_quota: quotaUnits(values.quota, quotaPerUSD),
     unlimited_quota: values.quota.trim() === '',
     expired_time: expirySeconds(values.days, nowSeconds),
-    model_limits_enabled: values.modelLimited,
-    model_limits: values.models.join(','),
+    // The assignment already says which models the key may use.
+    model_limits_enabled: !routes && values.modelLimited,
+    model_limits: routes ? '' : values.models.join(','),
     allow_ips: parseKeyIpAllowlist(values.ips) ?? values.ips.trim(),
     allow_user_quota_query: values.allowUserQuotaQuery,
   }
@@ -128,10 +168,11 @@ export function createFixedKeyPayload(
 
 export function updateFixedKeyPayload(
   key: ApiKey,
-  values: SingleGroupKeyValues,
-  original: SingleGroupKeyValues,
+  values: FixedKeyValues,
+  original: FixedKeyValues,
   quotaPerUSD: number,
-  nowSeconds: number
+  nowSeconds: number,
+  routes?: ApiKeyGroupRoute[]
 ): ApiKeyUpdateData {
   const payload: ApiKeyUpdateData = {
     id: key.id,
@@ -139,13 +180,17 @@ export function updateFixedKeyPayload(
   }
   if (values.name !== original.name) payload.name = values.name.trim()
   // No-op edits don't rewrite routing, recredit a balance or extend expiry.
-  if (values.group !== original.group && values.group) {
-    payload.group = values.group
+  if (routes) {
+    payload.group_routes = routes
+    if (key.model_limits_enabled) payload.model_limits_enabled = false
+    if (key.auto_transfer) payload.auto_transfer = false
+  } else if (!values.multiple && values.group) {
+    if (changesRouting(values, original)) payload.group = values.group
   }
   if (values.dailyQuota !== original.dailyQuota) {
     payload.daily_quota = quotaUnits(values.dailyQuota, quotaPerUSD)
   }
-  if (values.autoTransfer !== original.autoTransfer) {
+  if (!values.multiple && values.autoTransfer !== original.autoTransfer) {
     payload.auto_transfer = values.autoTransfer
   }
   if (values.quota !== original.quota) {
@@ -157,10 +202,13 @@ export function updateFixedKeyPayload(
   if (values.days !== original.days) {
     payload.expired_time = expirySeconds(values.days, nowSeconds)
   }
-  if (values.modelLimited !== original.modelLimited) {
+  if (!values.multiple && values.modelLimited !== original.modelLimited) {
     payload.model_limits_enabled = values.modelLimited
   }
-  if (values.models.join(',') !== original.models.join(',')) {
+  if (
+    !values.multiple &&
+    values.models.join(',') !== original.models.join(',')
+  ) {
     payload.model_limits = values.models.join(',')
   }
   if (values.ips !== original.ips) {

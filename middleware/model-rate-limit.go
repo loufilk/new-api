@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 
 	"github.com/gin-gonic/gin"
@@ -113,8 +114,33 @@ func modelRequestSucceeded(c *gin.Context) bool {
 	}
 }
 
+// contextKeyModelRateLimitDeferred leaves the limiter to Distribute.
+const contextKeyModelRateLimitDeferred = "model_rate_limit_deferred"
+
 // ModelRequestRateLimit 模型请求限流中间件
 func ModelRequestRateLimit() func(c *gin.Context) {
+	limit := enforceModelRequestRateLimit()
+	return func(c *gin.Context) {
+		if service.TokenGroupRouteBindingPending(c) {
+			// The model decides the group of this key, and the group decides
+			// which limit applies. Distribute runs it before any upstream call.
+			c.Set(contextKeyModelRateLimitDeferred, true)
+			c.Next()
+			return
+		}
+		limit(c)
+	}
+}
+
+func nextWithinModelRateLimit(c *gin.Context) {
+	if c.GetBool(contextKeyModelRateLimitDeferred) {
+		enforceModelRequestRateLimit()(c)
+		return
+	}
+	c.Next()
+}
+
+func enforceModelRequestRateLimit() func(c *gin.Context) {
 	return func(c *gin.Context) {
 		guard, err := model.BeginRequestGroupConfigSnapshot(c)
 		if err != nil {

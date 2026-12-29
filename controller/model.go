@@ -236,6 +236,9 @@ func visibleModelNames(c *gin.Context) (names []string, resultErr error) {
 	if err != nil {
 		return nil, err
 	}
+	if routes, ok := common.GetContextKeyType[model.TokenGroupRoutes](c, constant.ContextKeyTokenGroupRoutes); ok {
+		abilities = routes.FilterAbilities(abilities)
+	}
 	modelsByGroup := make(map[string][]string)
 	for _, ability := range abilities {
 		modelsByGroup[ability.Group] = append(modelsByGroup[ability.Group], ability.Model)

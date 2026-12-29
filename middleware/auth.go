@@ -725,7 +725,7 @@ func relayTokenAuth(resolve func(*gin.Context) (*model.Token, error)) func(c *gi
 		if token.SmartRouting {
 			// Resolve concrete candidates from the authenticated request scope.
 			tokenGroup = "auto"
-		} else if err := service.ValidateTokenRoutingScopeForUser(c.Request.Context(), token.UserId, userGroup, token); err != nil {
+		} else if err := validateRelayTokenScope(c, userGroup, token); err != nil {
 			if !errors.Is(err, service.ErrTokenGroupForbidden) && !errors.Is(err, service.ErrTokenGroupDeprecated) {
 				abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgGroupConfigChanged), "group_config_changed")
 				return
@@ -804,6 +804,38 @@ func apiKeyFromWebSocketSubprotocol(protocols string) (string, bool) {
 	return "", false
 }
 
+// validateRelayTokenScope leaves a per-model key to setupTokenGroupRoutes, which
+// resolves the same groups and keeps them for the request.
+func validateRelayTokenScope(c *gin.Context, userGroup string, token *model.Token) error {
+	if token.UsesGroupRoutes() {
+		return nil
+	}
+	return service.ValidateTokenRoutingScopeForUser(c.Request.Context(), token.UserId, userGroup, token)
+}
+
+// setupTokenGroupRoutes stores the groups this account may use now. The caller
+// holds the group configuration read guard, so a later binding on the same
+// request needs no second grant lookup.
+func setupTokenGroupRoutes(c *gin.Context, token *model.Token) error {
+	routes, err := token.GetGroupRoutes()
+	if err == nil {
+		var groups []string
+		userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
+		if groups, err = service.AuthorizedTokenRouteGroups(c.Request.Context(), token.UserId, userGroup, routes); err == nil {
+			if len(groups) == 0 {
+				abortWithOpenAiMessage(c, http.StatusForbidden, i18n.T(c, i18n.MsgAuthTokenGroupForbidden, map[string]any{"Group": strings.Join(routes.Groups(), ", ")}))
+				return service.ErrTokenGroupForbidden
+			}
+			common.SetContextKey(c, constant.ContextKeyTokenGroupRoutes, routes)
+			common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, groups)
+			return nil
+		}
+	}
+	common.SysError(common.LogText("failed to resolve group routes for token %d: %v", token.Id, err))
+	abortWithOpenAiMessage(c, http.StatusServiceUnavailable, i18n.T(c, i18n.MsgGroupConfigChanged), "group_config_changed")
+	return err
+}
+
 func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) error {
 	clearAuthenticatedFiniteKeyRevision(c)
 	if token == nil {
@@ -833,7 +865,11 @@ func SetupContextForToken(c *gin.Context, token *model.Token, parts ...string) e
 	common.SetContextKey(c, constant.ContextKeyTokenRoutingStrategy, token.GetRoutingStrategy())
 	common.SetContextKey(c, constant.ContextKeyTokenNoRetryWithinGroup, token.NoRetryWithinGroup)
 	common.SetContextKey(c, constant.ContextKeyTokenCrossGroupRetry, token.CrossGroupRetry)
-	if token.AutoGroups != "" {
+	if token.UsesGroupRoutes() {
+		if err := setupTokenGroupRoutes(c, token); err != nil {
+			return err
+		}
+	} else if token.AutoGroups != "" {
 		autoGroups, err := token.GetAutoGroups()
 		if err != nil {
 			common.SysError(common.LogText("failed to parse auto groups for token %d: %v", token.Id, err))

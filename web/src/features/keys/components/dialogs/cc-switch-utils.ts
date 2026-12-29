@@ -62,6 +62,7 @@ export function ccSwitchModelsQueryKey(token: ApiKey | null, app: CCSwitchApp) {
     token?.id ?? 0,
     token?.group ?? '',
     (token?.auto_groups ?? []).join('\u001f'),
+    JSON.stringify(token?.group_routes ?? null),
     token?.model_limits_enabled ?? false,
     token?.model_limits ?? '',
     app,

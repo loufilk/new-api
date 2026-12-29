@@ -45,13 +45,23 @@ export const apiKeySchema = z.object({
     .preprocess(
       // Legacy Go tokens use the empty string for the default strategy.
       (value) => (value === '' ? 'auto' : value),
-      z.enum(['auto', 'success_rate', 'price', 'speed'])
+      z.enum(['auto', 'success_rate', 'price', 'speed', 'per_model'])
     )
     .optional(),
   no_retry_within_group: z.boolean().optional(),
   project_label: z.string().nullish(),
   group: z.string().nullish().default(''),
   auto_groups: z.array(z.string()).nullish().default(null),
+  // Set only for a key that assigns its models to several groups.
+  group_routes: z
+    .array(
+      z.object({
+        group: z.string(),
+        all: z.boolean(),
+        models: z.array(z.string()),
+      })
+    )
+    .nullish(),
   cross_group_retry: z
     .preprocess((v) => {
       if (v === 1) return true
@@ -67,6 +77,8 @@ export const apiKeySchema = z.object({
 })
 
 export type ApiKey = z.infer<typeof apiKeySchema>
+
+export type ApiKeyGroupRoute = NonNullable<ApiKey['group_routes']>[number]
 
 // ============================================================================
 // API Request/Response Types
@@ -114,7 +126,9 @@ export interface ApiKeyFormData {
   model_limits: string
   allow_ips: string
   allow_user_quota_query?: boolean
-  group: string
+  /** One group for every model. Never sent together with `group_routes`. */
+  group?: string
+  group_routes?: ApiKeyGroupRoute[]
 }
 
 export type ApiKeyUpdateData = Partial<ApiKeyFormData> & {

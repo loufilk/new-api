@@ -40,6 +40,9 @@ func authorizedOriginTaskGroup(c *gin.Context, channel *model.Channel, name stri
 	}
 	groupScope := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
 	groups := tokenRoutingGroups(c, groupScope)
+	if routes := requestTokenGroupRoutes(c); routes != nil {
+		groups = slices.DeleteFunc(slices.Clone(groups), func(group string) bool { return !routes.Covers(group, name) })
+	}
 	// Shared channels can sell the same upstream at different group prices.
 	// Never relabel a known origin group, even if another group also serves it.
 	for _, task := range tasks {

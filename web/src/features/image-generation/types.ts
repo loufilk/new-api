@@ -21,6 +21,7 @@ export type ImageApiKeyOption = {
   name: string
   group: string
   auto_groups?: string[] | null
+  group_routes?: { group: string; all: boolean; models: string[] }[] | null
   model_limits_enabled: boolean
   model_limits: string
   status: number

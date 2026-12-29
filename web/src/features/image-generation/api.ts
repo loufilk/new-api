@@ -51,6 +51,7 @@ export function toImageKeyOption(key: ApiKey): ImageApiKeyOption {
     name: key.name,
     group: key.group ?? '',
     auto_groups: key.auto_groups,
+    group_routes: key.group_routes,
     model_limits_enabled: key.model_limits_enabled,
     model_limits: key.model_limits ?? '',
     status: key.status,

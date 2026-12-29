@@ -81,7 +81,7 @@ const options = z.object({
       group: z.string().optional(),
       smart_routing: z.boolean().optional(),
       routing_strategy: z
-        .enum(['auto', 'success_rate', 'price', 'speed'])
+        .enum(['auto', 'success_rate', 'price', 'speed', 'per_model'])
         .optional(),
       auto_groups: z.array(z.string()).nullish(),
     })

@@ -181,6 +181,7 @@ export interface SystemStatus {
   display_in_currency?: boolean
   display_token_stat_enabled?: boolean
   quota_per_unit?: number
+  max_token_groups?: number
   signup_bonus_enabled?: boolean
   signup_bonus_quota?: number
   referral_bonus_enabled?: boolean

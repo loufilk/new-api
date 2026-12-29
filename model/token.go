@@ -41,6 +41,7 @@ type Token struct {
 	Group              string         `json:"group" gorm:"default:''"`
 	CrossGroupRetry    bool           `json:"cross_group_retry"` // 跨分组重试，仅auto分组有效
 	AutoGroups         string         `json:"-" gorm:"type:text"`
+	GroupRoutes        string         `json:"-" gorm:"type:text"` // 每个分组可用的模型，与 AutoGroups 逐项对应；仅 per_model 密钥使用
 	SmartRouting       bool           `json:"smart_routing"`
 	RoutingStrategy    string         `json:"routing_strategy" gorm:"size:32"`
 	NoRetryWithinGroup bool           `json:"no_retry_within_group"`
@@ -72,7 +73,11 @@ func (token *Token) ValidateRoutingSettings() error {
 	if token.DailyQuota < 0 || token.DailyQuota > common.MaxWalletQuota {
 		return common.NewMessage("Invalid parameters")
 	}
-	if !ValidRoutingStrategy(token.RoutingStrategy) {
+	if token.UsesGroupRoutes() {
+		if _, err := token.GetGroupRoutes(); err != nil {
+			return common.NewMessage("Invalid routing strategy")
+		}
+	} else if !ValidRoutingStrategy(token.RoutingStrategy) {
 		return common.NewMessage("Invalid routing strategy")
 	}
 	if utf8.RuneCountInString(token.ProjectLabel) > 100 {
@@ -641,7 +646,7 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 		// An owned snapshot metadata edit does not re-adopt its routing
 		// scope. A legacy list (even a malformed one) can still be renamed
 		// without making it runnable or repairing it behind the owner's back.
-		if previous == nil || token.Group != current.Group || token.AutoGroups != current.AutoGroups || token.SmartRouting != current.SmartRouting {
+		if previous == nil || token.Group != current.Group || token.AutoGroups != current.AutoGroups || token.GroupRoutes != current.GroupRoutes || token.SmartRouting != current.SmartRouting {
 			if err := validateTokenGroupsForWriteTx(tx, token); err != nil {
 				return err
 			}
@@ -655,7 +660,7 @@ func (token *Token) updateWithGroupConfig(groupVersion *int64, previous *Token, 
 			token.DailyTrackedSince = common.GetTimestamp()
 		}
 		return tx.Model(token).Select("name", "status", "expired_time", "remain_quota", "unlimited_quota", "daily_quota", "daily_tracked_since", "auto_transfer",
-			"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups",
+			"model_limits_enabled", "model_limits", "allow_ips", "group", "cross_group_retry", "auto_groups", "group_routes",
 			"allow_user_quota_query", "smart_routing", "routing_strategy", "no_retry_within_group", "project_label").Updates(token).Error
 	})
 	if err == nil {

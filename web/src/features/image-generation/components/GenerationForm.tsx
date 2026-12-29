@@ -499,8 +499,13 @@ export function GenerationForm(props: GenerationFormProps) {
         {selectedApiKey ? (
           <p className='text-muted-foreground min-w-0 text-xs break-words'>
             <span className='font-medium'>{t('Model Group')}</span>:{' '}
-            {selectedApiKey.group || t('Follow user group')}
+            {selectedApiKey.group_routes?.length
+              ? selectedApiKey.group_routes
+                  .map(({ group }) => group)
+                  .join(' · ')
+              : selectedApiKey.group || t('Follow user group')}
             {selectedApiKey.group === 'auto' &&
+            !selectedApiKey.group_routes?.length &&
             selectedApiKey.auto_groups?.length ? (
               <span className='ml-2'>
                 {selectedApiKey.auto_groups.join(' → ')}

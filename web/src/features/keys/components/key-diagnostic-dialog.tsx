@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { TFunction } from 'i18next'
 import { Brain } from 'lucide-react'
 import {
   type RefObject,
@@ -81,7 +82,18 @@ const routingLabels = {
   success_rate: 'Success rate first',
   price: 'Price first',
   speed: 'Speed first',
+  per_model: 'Several groups',
 } as const
+
+function keyGroupName(
+  key: DiagnosticOptions['keys'][number],
+  t: TFunction
+): string {
+  if (key.group !== 'auto') return key.group ?? ''
+  return key.routing_strategy === 'per_model'
+    ? t('Several groups')
+    : t('Auto group')
+}
 
 function KeyRouting({
   selected,
@@ -104,7 +116,9 @@ function KeyRouting({
   if (selected.group === 'auto') {
     return (
       <p className='text-muted-foreground text-xs'>
-        {t('Auto group')}
+        {selected.routing_strategy === 'per_model'
+          ? t('Several groups')
+          : t('Auto group')}
         {selected.auto_groups?.length
           ? `: ${selected.auto_groups.join(', ')}`
           : ''}
@@ -686,9 +700,7 @@ function KeyDiagnosticDialog(
                   {options.data.keys.map((key) => (
                     <NativeSelectOption key={key.id} value={key.id}>
                       {(key.name || `#${key.id}`) +
-                        (key.group
-                          ? ` · ${key.group === 'auto' ? t('Auto group') : key.group}`
-                          : '')}
+                        (key.group ? ` · ${keyGroupName(key, t)}` : '')}
                     </NativeSelectOption>
                   ))}
                 </NativeSelect>

@@ -542,7 +542,14 @@ func RouteTaskPluginEndpoint() gin.HandlerFunc {
 		filterIndex := len(constraints.Filters)
 		constraints.AddFilter(filter)
 		constraints.AddFilter(dto.ChannelFilter{Kind: dto.FilterRequestPath, RequestPath: c.Request.URL.Path})
-		group := common.GetContextKeyString(c, constant.ContextKeyUsingGroup)
+		group, bindErr := service.BindTokenGroupRoute(c, request.Model)
+		if bindErr != nil {
+			// The plugin may still know this name under its canonical spelling.
+			// Distribute binds that one, or reports why the key cannot use it.
+			c.Set(contextKeyTaskPluginEndpointSelection, taskPluginEndpointSelection{Generation: generation, Model: request.Model})
+			pinEndpoint(c)
+			return
+		}
 		channel, _, selectErr := service.SelectChannelForRequest(c, request.Model, &service.RetryParam{
 			Ctx: c, ModelName: request.Model, TokenGroup: group,
 			RequestPath: c.Request.URL.Path, Retry: common.GetPointer(0),

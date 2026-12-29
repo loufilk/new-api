@@ -17,13 +17,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { cleanup, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { createInstance } from 'i18next'
 import { I18nextProvider } from 'react-i18next'
 import { afterEach, expect, test } from 'vitest'
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 
-import { ApiKeyGroupCell } from '../api-key-group-cell'
+import { ApiKeyGroupCell, ApiKeyGroupRoutesCell } from '../api-key-group-cell'
 
 const i18n = createInstance()
 await i18n.init({
@@ -67,6 +68,36 @@ test('legacy auto and inherited keys remain distinguishable without inventing pr
   expect(screen.getByText('Legacy automatic routing')).toBeVisible()
   expect(screen.getByText('Follow user group')).toBeVisible()
   expect(screen.queryByText(/×/)).not.toBeInTheDocument()
+})
+
+test('a key with several groups lists their public names, never the word auto', async () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <TooltipProvider delay={0}>
+        <ApiKeyGroupRoutesCell
+          routes={[
+            { group: 'a', all: true, models: ['shared'] },
+            { group: 'b', all: false, models: ['x', 'y'] },
+          ]}
+          groups={{
+            a: { ratio: 1, label: 'Group One' },
+            b: { ratio: 0.5, label: 'Group Two' },
+          }}
+        />
+      </TooltipProvider>
+    </I18nextProvider>
+  )
+  expect(screen.getByText('2 groups')).toBeVisible()
+  const names = screen.getByText('Group One · Group Two')
+  expect(names).toBeVisible()
+  expect(screen.queryByText(/auto/i)).not.toBeInTheDocument()
+  await userEvent.setup().hover(names)
+  expect(
+    await screen.findByText('Group One · 1× · All models')
+  ).toBeInTheDocument()
+  expect(
+    screen.getByText('Group Two · 0.5× · Chosen models: 2')
+  ).toBeInTheDocument()
 })
 
 test.each(['zhCN', 'zhTW'])(

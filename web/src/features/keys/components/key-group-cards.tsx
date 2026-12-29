@@ -207,8 +207,13 @@ function GroupProblem(props: {
 
 export function KeyGroupCards(props: {
   groups: KeyGroupCard[]
-  value: string
+  /** Chosen group IDs, in the order they were added. */
+  selected: readonly string[]
+  /** With `multiple`, reports the group to add or remove. */
   onChange: (id: string) => void
+  multiple?: boolean
+  /** No further group can be added. */
+  full?: boolean
   disabled?: boolean
   previewDetails?: KeyGroupPreviewDetails
   statuses?: Record<string, KeyGroupStatus>
@@ -224,7 +229,10 @@ export function KeyGroupCards(props: {
   const inspectorTitle = useRef<HTMLHeadingElement>(null)
   const returnFocus = useRef<HTMLButtonElement>(null)
   const preview = props.groups.find((group) => group.id === previewId)
-  const selected = props.groups.find((group) => group.id === props.value)
+  const selectedLabels = props.selected.flatMap(
+    (value) => props.groups.find((group) => group.id === value)?.label ?? []
+  )
+  const previewSelected = !!preview && props.selected.includes(preview.id)
   const counts = new Map<MarketPlatform, number>()
   for (const group of props.groups) {
     counts.set(group.platform, (counts.get(group.platform) ?? 0) + 1)
@@ -265,6 +273,11 @@ export function KeyGroupCards(props: {
       : undefined
   const ratio = preview ? numericRate(preview) : undefined
 
+  let selectLabel = t('Use this group')
+  if (props.multiple) {
+    selectLabel = previewSelected ? t('Remove this group') : t('Add this group')
+  }
+
   function openPreview(
     event: MouseEvent<HTMLButtonElement>,
     group: KeyGroupCard
@@ -282,16 +295,16 @@ export function KeyGroupCards(props: {
   return (
     <fieldset className='min-w-0' disabled={props.disabled}>
       <legend className='pb-2 text-sm font-semibold'>
-        {t('Primary group')}
+        {props.multiple ? t('Choose groups') : t('Primary group')}
       </legend>
-      {selected && (
+      {selectedLabels.length > 0 && (
         <p
           role='status'
           className='text-primary mb-2 flex min-w-0 items-start gap-1.5 text-xs font-medium'
         >
           <Check className='size-3.5 shrink-0' aria-hidden />
           <span className='min-w-0 [overflow-wrap:anywhere]'>
-            {t('Selected: {{group}}', { group: selected.label })}
+            {t('Selected: {{group}}', { group: selectedLabels.join(' · ') })}
           </span>
         </p>
       )}
@@ -473,7 +486,7 @@ export function KeyGroupCards(props: {
                         />
                       </span>
                     )}
-                    {group.id === props.value && (
+                    {props.selected.includes(group.id) && (
                       <Check
                         className='text-primary size-4 shrink-0'
                         aria-hidden
@@ -546,13 +559,25 @@ export function KeyGroupCards(props: {
               <Button
                 type='button'
                 className='h-auto min-h-9 w-full rounded-xl whitespace-normal'
+                variant={
+                  props.multiple && previewSelected ? 'outline' : 'default'
+                }
                 disabled={
-                  preview.id === props.value || previewState === 'offline'
+                  previewSelected
+                    ? !props.multiple
+                    : previewState === 'offline' || props.full
                 }
                 onClick={() => props.onChange(preview.id)}
               >
-                {t('Use this group')}
+                {selectLabel}
               </Button>
+              {props.multiple && props.full && !previewSelected && (
+                <p className='text-muted-foreground text-xs'>
+                  {t('A key can use at most {{max}} groups', {
+                    max: props.selected.length,
+                  })}
+                </p>
+              )}
               {PreviewDetails && <PreviewDetails groupId={preview.id} />}
             </>
           ) : (

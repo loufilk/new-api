@@ -91,6 +91,16 @@ func ValidateTokenGroupForUser(ctx context.Context, userID int, userGroup, token
 }
 
 func ValidateTokenRoutingScopeForUser(ctx context.Context, userID int, userGroup string, token *model.Token) error {
+	if token.UsesGroupRoutes() {
+		groups, err := GetTokenEffectiveGroupsForUser(ctx, userID, userGroup, token)
+		if err != nil {
+			return err
+		}
+		if len(groups) == 0 {
+			return ErrTokenGroupForbidden
+		}
+		return nil
+	}
 	if token == nil || token.Group == "auto" {
 		return ValidateTokenRoutingScope(userGroup, token)
 	}
@@ -98,6 +108,13 @@ func ValidateTokenRoutingScopeForUser(ctx context.Context, userID int, userGroup
 }
 
 func GetTokenEffectiveGroupsForUser(ctx context.Context, userID int, userGroup string, token *model.Token) ([]string, error) {
+	if token.UsesGroupRoutes() {
+		routes, err := token.GetGroupRoutes()
+		if err != nil {
+			return nil, err
+		}
+		return AuthorizedTokenRouteGroups(ctx, userID, userGroup, routes)
+	}
 	if token == nil || token.SmartRouting || token.Group == "auto" ||
 		(!model.IsExclusiveGroup(token.Group) && !(token.Group == "" && model.IsExclusiveGroup(userGroup))) {
 		return GetTokenEffectiveGroups(userGroup, token)
@@ -278,6 +295,11 @@ func GetRequestAutoGroups(c *gin.Context, userGroup string) []string {
 	groups, ok := value.([]string)
 	if !ok {
 		return []string{}
+	}
+	if requestTokenGroupRoutes(c) != nil {
+		// Authentication already kept only the groups this account may use,
+		// including granted exclusive groups that Auto must never select.
+		return groups
 	}
 	return FilterUserTokenAutoGroups(userGroup, groups)
 }

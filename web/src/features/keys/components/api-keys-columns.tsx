@@ -32,7 +32,7 @@ import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { API_KEY_STATUSES } from '../constants'
 import type { ApiKey } from '../types'
-import { ApiKeyGroupCell } from './api-key-group-cell'
+import { ApiKeyGroupCell, ApiKeyGroupRoutesCell } from './api-key-group-cell'
 import { ApiKeyQuotaCell } from './api-key-quota-cell'
 import {
   ApiKeyActivityCell,
@@ -167,6 +167,14 @@ export function useApiKeysColumns(now: number): ColumnDef<ApiKey>[] {
         cell: ({ row }) => {
           const apiKey = row.original
           const group = apiKey.group ?? ''
+          if (apiKey.group_routes?.length) {
+            return (
+              <ApiKeyGroupRoutesCell
+                routes={apiKey.group_routes}
+                groups={groupInfo}
+              />
+            )
+          }
           return (
             <ApiKeyGroupCell
               group={group}
