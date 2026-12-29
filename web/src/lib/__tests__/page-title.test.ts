@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
 import { pageTitleKey } from '../page-title'
 
@@ -39,4 +39,32 @@ test.each([
 
 test('a private model name in the address never reaches the title', () => {
   expect(pageTitleKey('/pricing/secret-model')).toBe('Model Square')
+})
+
+afterEach(() => {
+  document.head.innerHTML = ''
+  window.history.replaceState(null, '', '/')
+})
+
+async function openedOn(path: string, title?: string) {
+  window.history.replaceState(null, '', path)
+  if (title) {
+    document.head.innerHTML = `<meta property="og:title" content="${title}">`
+  }
+  vi.resetModules()
+  return (await import('../page-title')).servedPageTitle
+}
+
+test('the title the server wrote stays with the address it was written for', async () => {
+  const servedPageTitle = await openedOn(
+    '/pricing/vendor%2Fmodel/',
+    'vendor/model API'
+  )
+  expect(servedPageTitle('/pricing/vendor/model')).toBe('vendor/model API')
+  expect(servedPageTitle('/pricing')).toBeUndefined()
+})
+
+test('a page the server did not describe has no title of its own', async () => {
+  const servedPageTitle = await openedOn('/pricing/secret-model')
+  expect(servedPageTitle('/pricing/secret-model')).toBeUndefined()
 })

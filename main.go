@@ -454,6 +454,7 @@ func runApplication(mode string) error {
 		BuildFS:   buildFS,
 		IndexPage: indexPage,
 		Disabled:  frontendAssetsDisabled,
+		ServePage: chuanapi.ServeWebPage,
 	}
 	if processPolicy.standalone() {
 		err = router.SetProcessRouter(server, assets, extension.ProcessRole(processPolicy.role))

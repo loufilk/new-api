@@ -44,6 +44,10 @@ func registerLlmsRoutes(engine *gin.Engine) error {
 	engine.HEAD("/llms.txt", GetLlmsIndex)
 	engine.GET("/llms-full.txt", GetLlmsFull)
 	engine.HEAD("/llms-full.txt", GetLlmsFull)
+	engine.GET("/robots.txt", GetRobots)
+	engine.HEAD("/robots.txt", GetRobots)
+	engine.GET("/sitemap.xml", GetSitemap)
+	engine.HEAD("/sitemap.xml", GetSitemap)
 	return nil
 }
 

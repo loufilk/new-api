@@ -18,7 +18,9 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+
+import { useAuthStore } from '@/stores/auth-store'
 
 import { PricingTable } from '../components/pricing-table'
 import type { PricingModel } from '../types'
@@ -37,45 +39,62 @@ const row: PricingModel = {
   supported_endpoint_types: ['openai', 'missing'],
 }
 
-it('opens the model from the keyboard, while copy and table scrolling stay local to the list', async () => {
-  const user = userEvent.setup()
-  const open = vi.fn()
-  render(
-    <PricingTable
-      models={[row]}
-      onModelClick={open}
-      endpointMap={{ openai: { path: '/v1/chat/completions' } }}
-      platformPriceGroups={new Set(['public', 'premium'])}
-    />
-  )
-  const table = screen.getByRole('table')
-  expect(table.closest('[data-slot="table-container"]')).toHaveClass(
-    'overflow-x-auto'
-  )
-  for (const header of [
-    'Model',
-    'Type',
-    'Price',
-    'Cached',
-    'Vendor',
-    'Tags',
-    'Endpoints',
-    'Groups',
-  ]) {
-    expect(
-      within(table).getByRole('columnheader', { name: header })
-    ).toBeVisible()
+function signIn(user: { id: number; username: string; role: number } | null) {
+  useAuthStore.setState((state) => ({ auth: { ...state.auth, user } }))
+}
+
+afterEach(() => signIn(null))
+
+it.each([
+  { who: 'a visitor', account: null, control: 'link' },
+  {
+    who: 'a signed-in customer',
+    account: { id: 1, username: 'user', role: 1 },
+    control: 'button',
+  },
+])(
+  'opens the model from the keyboard for $who, while copy and table scrolling stay local to the list',
+  async ({ account, control }) => {
+    signIn(account)
+    const user = userEvent.setup()
+    const open = vi.fn()
+    render(
+      <PricingTable
+        models={[row]}
+        onModelClick={open}
+        endpointMap={{ openai: { path: '/v1/chat/completions' } }}
+        platformPriceGroups={new Set(['public', 'premium'])}
+      />
+    )
+    const table = screen.getByRole('table')
+    expect(table.closest('[data-slot="table-container"]')).toHaveClass(
+      'overflow-x-auto'
+    )
+    for (const header of [
+      'Model',
+      'Type',
+      'Price',
+      'Cached',
+      'Vendor',
+      'Tags',
+      'Endpoints',
+      'Groups',
+    ]) {
+      expect(
+        within(table).getByRole('columnheader', { name: header })
+      ).toBeVisible()
+    }
+    expect(within(table).getByText('public')).toBeVisible()
+    expect(within(table).getByText('+1')).toBeVisible()
+    expect(within(table).queryByText('missing')).not.toBeInTheDocument()
+    await user.click(
+      within(table).getByRole('button', { name: 'Copy model name' })
+    )
+    expect(await navigator.clipboard.readText()).toBe(row.model_name)
+    expect(open).not.toHaveBeenCalled()
+    within(table).getByRole(control, { name: row.model_name }).focus()
+    await user.keyboard('{Enter}')
+    expect(open).toHaveBeenCalledOnce()
+    expect(open).toHaveBeenCalledWith(row.model_name)
   }
-  expect(within(table).getByText('public')).toBeVisible()
-  expect(within(table).getByText('+1')).toBeVisible()
-  expect(within(table).queryByText('missing')).not.toBeInTheDocument()
-  await user.click(
-    within(table).getByRole('button', { name: 'Copy model name' })
-  )
-  expect(await navigator.clipboard.readText()).toBe(row.model_name)
-  expect(open).not.toHaveBeenCalled()
-  within(table).getByRole('button', { name: row.model_name }).focus()
-  await user.keyboard('{Enter}')
-  expect(open).toHaveBeenCalledOnce()
-  expect(open).toHaveBeenCalledWith(row.model_name)
-})
+)

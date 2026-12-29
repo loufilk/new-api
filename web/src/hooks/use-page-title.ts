@@ -20,15 +20,20 @@ import { useLocation } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { pageTitleKey } from '@/lib/page-title'
+import { toBackendLanguage } from '@/i18n/languages'
+import { pageTitleKey, servedPageTitle } from '@/lib/page-title'
 
 /** Names the browser tab after the page, followed by the site name. */
 export function usePageTitle(siteName: string) {
-  const { t } = useTranslation()
-  const key = useLocation({
-    select: (location) => pageTitleKey(location.pathname),
-  })
-  const title = key ? `${t(key)} · ${siteName}` : siteName
+  const { t, i18n } = useTranslation()
+  const pathname = useLocation({ select: (location) => location.pathname })
+  const key = pageTitleKey(pathname)
+  // The server writes its titles in Chinese.
+  const served =
+    toBackendLanguage(i18n.language) === 'zh-CN'
+      ? servedPageTitle(pathname)
+      : undefined
+  const title = served ?? (key ? `${t(key)} · ${siteName}` : siteName)
   useEffect(() => {
     if (siteName) document.title = title
   }, [siteName, title])

@@ -45,6 +45,7 @@ import type { PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { CatalogGroupBadge } from './catalog-group-badge'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import { ModelPageLink } from './model-page-link'
 import { ModelPriceCell, type ModelPriceCellOptions } from './model-price-cell'
 
 // ----------------------------------------------------------------------------
@@ -83,15 +84,21 @@ export function usePricingColumns(
               name={model.model_name}
               size={20}
             />
-            <Button
-              type='button'
-              variant='link'
-              className='text-foreground h-auto min-w-0 flex-1 justify-start p-0 text-left font-mono'
-              title={model.model_name}
-              onClick={() => options.onModelClick?.(model.model_name)}
+            <ModelPageLink
+              name={model.model_name}
+              onOpen={options.onModelClick}
+              className='min-w-0 flex-1 truncate font-mono text-sm font-medium hover:underline'
             >
-              <span className='truncate'>{model.model_name}</span>
-            </Button>
+              <Button
+                type='button'
+                variant='link'
+                className='text-foreground h-auto min-w-0 flex-1 justify-start p-0 text-left font-mono'
+                title={model.model_name}
+                onClick={() => options.onModelClick?.(model.model_name)}
+              >
+                <span className='truncate'>{model.model_name}</span>
+              </Button>
+            </ModelPageLink>
             <CopyButton
               value={model.model_name}
               tooltip={t('Copy model name')}

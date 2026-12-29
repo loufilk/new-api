@@ -32,6 +32,7 @@ import { keyDiagnosticTranslations } from './key-diagnostic-translations'
 import {
   INTERFACE_LANGUAGE_OPTIONS,
   normalizeInterfaceLanguage,
+  toIntlLocale,
   type InterfaceLanguageCode,
 } from './languages'
 
@@ -111,26 +112,43 @@ const localeBackend: BackendModule = {
   },
 }
 
+// Search engines state no language of their own: most report English whatever
+// the site is written in. They get the language the server wrote the page in.
+const SEARCH_ENGINE =
+  /(?:google|bing|yandex|duckduck|apple)bot|spider|crawler|Google-InspectionTool/i
+
+function initialLanguage(): InterfaceLanguageCode | undefined {
+  try {
+    const saved = window.localStorage.getItem('i18nextLng')
+    // The detector filters whitespace before calling convertDetectedLanguage.
+    // Normalize legacy saved aliases through the application's allowlisted codes.
+    if (saved?.trim()) return normalizeInterfaceLanguage(saved)
+  } catch {
+    // Storage can be blocked by browser privacy settings; use the navigator.
+  }
+  if (SEARCH_ENGINE.test(navigator.userAgent)) {
+    return normalizeInterfaceLanguage(document.documentElement.lang)
+  }
+  return undefined
+}
+
+function writeDocumentLanguage(language: string) {
+  document.documentElement.lang = toIntlLocale(language) ?? 'en'
+}
+
 let initPromise: Promise<typeof i18n> | null = null
 
 /** Initialize i18next before React mounts while loading only active locales. */
 export function initI18n(): Promise<typeof i18n> {
   if (initPromise) return initPromise
-  // The detector filters whitespace before calling convertDetectedLanguage.
-  // Normalize legacy saved aliases through the application's allowlisted codes.
-  let savedLanguage: InterfaceLanguageCode | undefined
-  try {
-    const saved = window.localStorage.getItem('i18nextLng')
-    if (saved?.trim()) savedLanguage = normalizeInterfaceLanguage(saved)
-  } catch {
-    // Storage can be blocked by browser privacy settings; use the navigator.
-  }
+  const language = initialLanguage()
+  i18n.on('languageChanged', writeDocumentLanguage)
   initPromise = i18n
     .use(localeBackend)
     .use(LanguageDetector)
     .use(initReactI18next)
     .init({
-      lng: savedLanguage,
+      lng: language,
       fallbackLng: 'en',
       supportedLngs: INTERFACE_LANGUAGE_OPTIONS.map(
         (language) => language.code

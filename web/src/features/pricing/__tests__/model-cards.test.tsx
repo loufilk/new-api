@@ -30,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createJSONStorage } from 'zustand/middleware'
 
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import {
   DEFAULT_CURRENCY_CONFIG,
   useSystemConfigStore,
@@ -80,6 +81,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   queryClient.clear()
+  useAuthStore.setState((state) => ({ auth: { ...state.auth, user: null } }))
   useSystemConfigStore
     .getState()
     .setConfig({ currency: { ...DEFAULT_CURRENCY_CONFIG } })
@@ -89,6 +91,30 @@ afterEach(() => {
 })
 
 describe('model cards', () => {
+  it('gives visitors a real link that still opens the details in place', () => {
+    const onClick = vi.fn()
+    render(
+      <ModelCard
+        model={pricingModel({ model_name: 'vendor/model' })}
+        onClick={onClick}
+        tokenUnit='M'
+      />
+    )
+    const link = screen.getByRole('link', { name: 'vendor/model' })
+    expect(link).toHaveAttribute('href', '/pricing/vendor%2Fmodel')
+    fireEvent.click(link)
+    expect(onClick).toHaveBeenCalledWith('vendor/model')
+    fireEvent.click(link, { ctrlKey: true })
+    expect(onClick).toHaveBeenCalledTimes(1)
+  })
+  it('keeps model names out of addresses for signed-in customers', () => {
+    useAuthStore.setState((state) => ({
+      auth: { ...state.auth, user: { id: 1, username: 'user', role: 1 } },
+    }))
+    render(<ModelCard model={pricingModel()} onClick={vi.fn()} tokenUnit='M' />)
+    expect(screen.getByText('example-model')).toBeVisible()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
   it('shows separate generic and image cache prices including a free image cache', () => {
     render(
       <CachedPriceCell

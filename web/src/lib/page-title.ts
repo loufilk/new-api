@@ -80,3 +80,25 @@ export function pageTitleKey(pathname: string): string | undefined {
       (prefix === '/partner' && pathname.startsWith('/partner-'))
   )?.[1]
 }
+
+function pagePath(pathname: string): string {
+  const path = pathname.replace(/\/+$/, '')
+  try {
+    return decodeURIComponent(path)
+  } catch {
+    return path
+  }
+}
+
+const servedPath = pagePath(window.location.pathname)
+const servedTitle = document.querySelector<HTMLMetaElement>(
+  'meta[property="og:title"]'
+)?.content
+
+/**
+ * The title the server wrote for the address this visit started on. Only public
+ * pages have one, so it can name a guide or a model.
+ */
+export function servedPageTitle(pathname: string): string | undefined {
+  return pagePath(pathname) === servedPath ? servedTitle : undefined
+}
