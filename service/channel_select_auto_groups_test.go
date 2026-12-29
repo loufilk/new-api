@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -29,9 +31,28 @@ func setupChannelSelectAutoGroupsTest(t *testing.T) *gorm.DB {
 	originalGroupRatios := ratio_setting.GroupRatio2JSONString()
 	originalMaxTokenAutoGroups := setting.GetMaxTokenAutoGroups()
 
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_"))
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+	// Match the dialect selected by TestMain. Group writes use the process
+	// dialect to choose their lock, even when the test owns a separate pool.
+	var driver gorm.Dialector
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		dsn := os.Getenv("TEST_SERVICE_POSTGRES_DSN")
+		require.NotEmpty(t, dsn)
+		driver = postgres.New(postgres.Config{DSN: dsn, PreferSimpleProtocol: true})
+	} else {
+		driver = sqlite.Open(fmt.Sprintf("file:%s?mode=memory&cache=shared", strings.ReplaceAll(t.Name(), "/", "_")))
+	}
+	db, err := gorm.Open(driver, &gorm.Config{})
 	require.NoError(t, err)
+	pool, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, pool.Close()) })
+	if driver.Name() == "postgres" {
+		db = db.Begin()
+		require.NoError(t, db.Error)
+		t.Cleanup(func() { require.NoError(t, db.Rollback().Error) })
+		require.NoError(t, db.Exec("CREATE SCHEMA channel_select_test").Error)
+		require.NoError(t, db.Exec("SET LOCAL search_path = channel_select_test").Error)
+	}
 	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.Ability{}))
 	model.DB = db
 	common.MemoryCacheEnabled = true
@@ -54,10 +75,6 @@ func setupChannelSelectAutoGroupsTest(t *testing.T) *gorm.DB {
 		if originalMemoryCacheEnabled && originalDB != nil &&
 			originalDB.Migrator().HasTable(&model.Channel{}) && originalDB.Migrator().HasTable(&model.Ability{}) {
 			model.InitChannelCache()
-		}
-		sqlDB, err := db.DB()
-		if err == nil {
-			require.NoError(t, sqlDB.Close())
 		}
 	})
 

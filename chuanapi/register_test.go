@@ -1,13 +1,14 @@
 package chuanapi
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/QuantumNous/new-api/extension"
 	"github.com/QuantumNous/new-api/model"
 	agentmodule "github.com/QuantumNous/new-api/modules/chuanapi/agents"
-	paymentmodule "github.com/QuantumNous/new-api/modules/chuanapi/payment"
 	partnersmodule "github.com/QuantumNous/new-api/modules/chuanapi/partners"
+	paymentmodule "github.com/QuantumNous/new-api/modules/chuanapi/payment"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -172,10 +173,14 @@ func TestSupportRouteSetRegistersUserAndAdminTicketAPIs(t *testing.T) {
 	reg := extension.NewRegistry()
 	require.NoError(t, Register(reg))
 	sets := reg.RouteSetsFor(extension.PriorityBeforePlugin)
-	require.Len(t, sets, 6)
+	index := slices.IndexFunc(sets, func(set extension.RouteSet) bool {
+		return set.Extension == ExtensionName && set.Name == SupportRoutesName
+	})
+	require.NotEqual(t, -1, index, "support route set is missing")
+	require.NotNil(t, sets[index].Register)
 
 	engine := gin.New()
-	require.NoError(t, sets[5].Register(engine))
+	require.NoError(t, sets[index].Register(engine))
 	routes := make(map[string]struct{})
 	for _, route := range engine.Routes() {
 		routes[route.Method+" "+route.Path] = struct{}{}

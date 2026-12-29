@@ -30,6 +30,7 @@ func openWebPageSite(t *testing.T, navModules string) func(method, target string
 	previousDB, previousLogDB, previousRedis := model.DB, model.LOG_DB, common.RedisEnabled
 	previousMainType, previousLogType := common.MainDatabaseType(), common.LogDatabaseType()
 	previousGroups, previousRatios := setting.UserUsableGroups2JSONString(), ratio_setting.GroupRatio2JSONString()
+	previousAutoGroups := setting.AutoGroups2JsonString()
 	previousAddress, previousName := system_setting.ServerAddress, common.SystemName
 	common.OptionMapRWMutex.Lock()
 	previousOptions := common.OptionMap
@@ -47,6 +48,7 @@ func openWebPageSite(t *testing.T, navModules string) func(method, target string
 		common.SetDatabaseTypes(previousMainType, previousLogType)
 		assert.NoError(t, setting.UpdateUserUsableGroupsByJSONString(previousGroups))
 		assert.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousRatios))
+		assert.NoError(t, setting.UpdateAutoGroupsByJsonString(previousAutoGroups))
 		system_setting.ServerAddress, common.SystemName = previousAddress, previousName
 		common.OptionMapRWMutex.Lock()
 		common.OptionMap = previousOptions
@@ -57,6 +59,9 @@ func openWebPageSite(t *testing.T, navModules string) func(method, target string
 		}
 	})
 
+	// Initialize the group's version before the first anonymous catalog read,
+	// even when no pricing test has run in this process.
+	require.NoError(t, model.LoadOptionsFromDatabase())
 	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"seo-public":"Public"}`))
 	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"seo-public":0.6,"seo-private":0.3}`))
 	for i, item := range []struct{ group, name string }{{"seo-public", "vendor/open-model"}, {"seo-private", "secret-model"}} {
