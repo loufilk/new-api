@@ -101,6 +101,13 @@ func parseHeaderNavBool(value any, fallback bool) bool {
 	}
 }
 
+// HeaderNavModulePublic reports whether visitors may open a menu page without
+// signing in.
+func HeaderNavModulePublic(module string) bool {
+	access := getHeaderNavAccess(module)
+	return access.Enabled && !access.RequireAuth
+}
+
 func HeaderNavModuleAuth(module string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		access := getHeaderNavAccess(module)

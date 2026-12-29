@@ -50,6 +50,8 @@ func TestLlmsRouteSetPreservesLegacyRouteTableAndHandlers(t *testing.T) {
 		http.MethodGet + " /llms-full.txt",
 		http.MethodHead + " /llms.txt",
 		http.MethodHead + " /llms-full.txt",
+		http.MethodGet + " /robots.txt",
+		http.MethodGet + " /sitemap.xml",
 		http.MethodGet + " /public-api/pricing",
 		http.MethodHead + " /public-api/pricing",
 		http.MethodGet + " /public-api/status",

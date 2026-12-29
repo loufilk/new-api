@@ -43,6 +43,7 @@ import { scopeProviderPricing } from '../lib/plugin-pricing'
 import type { PricingModel } from '../types'
 import { MarketGroupIcon } from './market-group-icon'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
+import { ModelPageLink } from './model-page-link'
 import type { ModelPerfBadgeData } from './model-perf-badge'
 import { ModelPriceLines, type ModelPriceOptions } from './model-price-lines'
 import { SuccessSamples } from './success-samples'
@@ -103,7 +104,13 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           className='min-h-10 min-w-0 flex-1 content-center font-mono text-sm leading-snug font-semibold [overflow-wrap:anywhere]'
           title={model.model_name}
         >
-          {model.model_name}
+          <ModelPageLink
+            name={model.model_name}
+            onOpen={props.onClick}
+            className='hover:underline'
+          >
+            {model.model_name}
+          </ModelPageLink>
         </h3>
         <div className='flex shrink-0 items-center gap-1 pt-1.5'>
           <Button

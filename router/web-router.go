@@ -18,6 +18,9 @@ type WebAssets struct {
 	BuildFS   embed.FS
 	IndexPage []byte
 	Disabled  bool
+	// ServePage answers a browser address with the page shell, adding what
+	// search engines need. Nil sends the shell unchanged for every address.
+	ServePage func(c *gin.Context, shell []byte)
 }
 
 func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.HandlerFunc) {
@@ -75,6 +78,10 @@ func SetWebRouter(router *gin.Engine, assets WebAssets, pluginDispatcher gin.Han
 				return
 			}
 			c.Header("Cache-Control", "no-store")
+			if assets.ServePage != nil && (c.Request.Method == http.MethodGet || c.Request.Method == http.MethodHead) {
+				assets.ServePage(c, assets.IndexPage)
+				return
+			}
 			c.Data(http.StatusOK, "text/html; charset=utf-8", assets.IndexPage)
 		},
 	)

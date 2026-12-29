@@ -52,6 +52,26 @@ describe('lazy interface translations', () => {
   })
 
   test.each([
+    ['a search engine', 'Mozilla/5.0 (compatible; Googlebot/2.1)', 'zhCN'],
+    ['a person', 'Mozilla/5.0 (X11; Linux) CUBOT X30 Chrome/140', 'en'],
+  ])(
+    'opens for %s in the right language',
+    async (_visitor, userAgent, language) => {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+      vi.spyOn(window.navigator, 'languages', 'get').mockReturnValue(['en-US'])
+      document.documentElement.lang = 'zh-CN'
+      const { initI18n } = await import('../config')
+
+      const instance = await initI18n()
+
+      expect(instance.resolvedLanguage).toBe(language)
+      expect(document.documentElement.lang).toBe(
+        language === 'zhCN' ? 'zh-CN' : 'en'
+      )
+    }
+  )
+
+  test.each([
     ['en', 'Full capability', 'Reduced capability'],
     ['zhCN', '满血', '降智'],
     ['zhTW', '滿血', '降智'],
