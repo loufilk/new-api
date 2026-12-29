@@ -102,12 +102,16 @@ func TokenGroupRouteBindingPending(c *gin.Context) bool {
 // another price. ErrTokenModelNotRouted means that no group answers the name.
 func BindTokenGroupRoute(c *gin.Context, modelName string) (string, error) {
 	return bindTokenGroupRoute(c, modelName, func(routes model.TokenGroupRoutes, authorized []string) (string, bool, error) {
-		return routes.GroupFor(modelName, func(group, name string) (bool, error) {
-			if !slices.Contains(authorized, group) {
-				return false, nil
-			}
-			return model.GroupServesModel(group, name)
-		})
+		return tokenGroupForModel(routes, authorized, modelName)
+	})
+}
+
+func tokenGroupForModel(routes model.TokenGroupRoutes, authorized []string, modelName string) (string, bool, error) {
+	return routes.GroupFor(modelName, func(group, name string) (bool, error) {
+		if !slices.Contains(authorized, group) {
+			return false, nil
+		}
+		return model.GroupServesModel(group, name)
 	})
 }
 
@@ -160,8 +164,14 @@ func bindTokenGroupRoute(c *gin.Context, modelName string, choose func(model.Tok
 	if err := guard.Finish(); err != nil {
 		return "", err
 	}
+	setBoundTokenGroup(c, group)
+	return group, nil
+}
+
+func setBoundTokenGroup(c *gin.Context, group string) {
+	// Retries and pin checks may still hold the original Auto scope.
+	common.SetContextKey(c, constant.ContextKeyTokenAutoGroups, []string{group})
 	common.SetContextKey(c, constant.ContextKeyTokenGroup, group)
 	common.SetContextKey(c, constant.ContextKeyUsingGroup, group)
 	common.SetContextKey(c, constant.ContextKeyTokenRouteBound, true)
-	return group, nil
 }

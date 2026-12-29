@@ -40,11 +40,13 @@ func authorizedOriginTaskGroup(c *gin.Context, channel *model.Channel, name stri
 	}
 	groupScope := common.GetContextKeyString(c, constant.ContextKeyTokenGroup)
 	groups := tokenRoutingGroups(c, groupScope)
-	if routes := requestTokenGroupRoutes(c); routes != nil {
+	routes := requestTokenGroupRoutes(c)
+	if routes != nil {
 		groups = slices.DeleteFunc(slices.Clone(groups), func(group string) bool { return !routes.Covers(group, name) })
 	}
 	// Shared channels can sell the same upstream at different group prices.
 	// Never relabel a known origin group, even if another group also serves it.
+	hasOriginGroup := false
 	for _, task := range tasks {
 		if task == nil || task.ChannelId != channel.Id {
 			return "", originTaskAccessDenied()
@@ -57,7 +59,20 @@ func authorizedOriginTaskGroup(c *gin.Context, channel *model.Channel, name stri
 				return "", originTaskAccessDenied()
 			}
 			groups = []string{group}
+			hasOriginGroup = true
 		}
+	}
+	if routes != nil && !hasOriginGroup {
+		// A pinned channel can sell the same model at several prices. When the
+		// old task has no recorded group, resolve the key before the channel.
+		group, found, err := tokenGroupForModel(routes, groups, name)
+		if err != nil {
+			return "", originTaskGroupUnavailable()
+		}
+		if !found || !slices.Contains(groups, group) {
+			return "", originTaskAccessDenied()
+		}
+		groups = []string{group}
 	}
 	available, err := model.EnabledGroupsForOriginChannel(c.Request.Context(), channel.Id, name, groups)
 	if err != nil {
@@ -65,6 +80,9 @@ func authorizedOriginTaskGroup(c *gin.Context, channel *model.Channel, name stri
 	}
 	for _, group := range groups {
 		if slices.Contains(available, group) {
+			if routes != nil {
+				setBoundTokenGroup(c, group)
+			}
 			return group, nil
 		}
 	}

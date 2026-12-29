@@ -7,6 +7,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/gin-gonic/gin"
@@ -92,6 +93,7 @@ func TestBindTokenGroupRouteFixesOneGroupPerRequest(t *testing.T) {
 			assert.False(t, TokenGroupRouteBindingPending(c))
 			assert.Equal(t, tc.group, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
 			assert.Equal(t, tc.group, common.GetContextKeyString(c, constant.ContextKeyTokenGroup))
+			assert.Equal(t, []string{tc.group}, GetRequestAutoGroups(c, "default"), "an Auto retry must not recover a second price")
 
 			channel, selected, selectErr := SelectChannelForRequest(c, tc.model, &RetryParam{
 				Ctx: c, ModelName: tc.model, TokenGroup: group, RequestPath: "/v1/chat/completions", Retry: common.GetPointer(0),
@@ -165,6 +167,51 @@ func TestTokenGroupRoutesOriginTaskStaysInAGroupOfTheKey(t *testing.T) {
 			group, err := authorizedOriginTaskGroup(c, channel, "shared", []*model.Task{{Group: tc.origin, ChannelId: channel.Id}})
 			assert.Equal(t, tc.want, group)
 			assert.Equal(t, tc.want == "", err != nil)
+		})
+	}
+}
+
+func TestPerModelOriginWithoutGroupCannotChooseAnotherPrice(t *testing.T) {
+	db := setupTokenGroupRoutesTest(t)
+	const channelID = 2402
+	// One upstream sells the same model at both rates. A channel pin alone
+	// cannot tell us which group should be charged for a historical task.
+	require.NoError(t, db.Create(&model.Ability{
+		Group: "default", ChannelId: channelID, Model: "shared", Enabled: true,
+	}).Error)
+	model.InitChannelCache()
+	routes := model.TokenGroupRoutes{{Group: "default", All: true}, {Group: "vip", Models: []string{"shared"}}}
+	for _, tc := range []struct {
+		name   string
+		user   int
+		origin string
+		want   string
+	}{
+		{"unrecorded origin follows assignment", 101, "", "vip"},
+		{"legacy auto follows assignment", 101, "auto", "vip"},
+		{"revoked assignment cannot fall through", 102, "", ""},
+		{"recorded origin retains its price", 101, "default", "default"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := tokenGroupRoutesContext(t, tc.user, routes)
+			common.SetContextKey(c, constant.ContextKeyOriginTasks, []*model.Task{{Group: tc.origin, ChannelId: channelID}})
+			GetChannelConstraints(c).AddPin(dto.ChannelPin{Source: dto.PinSourceOriginTask, ChannelId: channelID, Rank: dto.PinRankOriginTask, RetryMode: dto.PinRetrySameChannel})
+			ch, group, failure := SelectChannelForRequest(c, "shared", &RetryParam{
+				Ctx: c, ModelName: "shared", TokenGroup: "auto", Retry: common.GetPointer(0),
+			})
+			if tc.want == "" {
+				require.Nil(t, ch)
+				require.NotNil(t, failure)
+				assert.Equal(t, 403, failure.StatusCode)
+				return
+			}
+			require.Nil(t, failure)
+			require.NotNil(t, ch)
+			assert.Equal(t, tc.want, group)
+			assert.Equal(t, tc.want, common.GetContextKeyString(c, constant.ContextKeyTokenGroup))
+			assert.Equal(t, tc.want, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
+			assert.Equal(t, []string{tc.want}, GetRequestAutoGroups(c, "default"))
+			assert.False(t, TokenGroupRouteBindingPending(c))
 		})
 	}
 }
