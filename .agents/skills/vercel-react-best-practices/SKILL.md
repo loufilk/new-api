@@ -1,33 +1,10 @@
 ---
 name: vercel-react-best-practices
-description: React and Next.js performance optimization guidelines from Vercel Engineering. Use when writing, reviewing, or refactoring React/Next.js code involving components, Next.js pages, Server Components, Server Actions, data fetching, bundle size, rendering behavior, or performance improvements.
+description: Review React and Next.js performance in New API using Vercel rules.
 ---
 
-# Vercel React Best Practices
+# React performance
 
-Follow the root `AGENTS.md` worktree rules. Keep `~/new-api` read-only on `main`. Run this workflow in a new worktree on a dedicated task branch. Keep project-private files in `~/config/new-api/`.
-
-Use this skill for React and Next.js performance work. The full Vercel guide is stored in `references/full-guide.md`; do not read the whole file by default.
-
-## Workflow
-
-1. Identify the relevant performance area from the task or code under review.
-2. Search `references/full-guide.md` for the matching section or rule heading.
-3. Read only the relevant section before changing or reviewing code.
-4. Prioritize higher-impact categories before lower-impact micro-optimizations.
-
-## Priority Order
-
-1. Eliminating waterfalls: sequential async work, API route chains, missing `Promise.all`, Suspense boundaries.
-2. Bundle size optimization: barrel imports, heavy client modules, dynamic imports, deferred third-party libraries.
-3. Server-side performance: Server Actions auth, RSC serialization, per-request deduplication, cross-request caching, `after()`.
-4. Client-side data fetching: SWR deduplication, global listeners, passive scroll listeners, localStorage schema.
-5. Re-render optimization: derived state, effect dependencies, memo boundaries, functional state updates, transitions, refs.
-6. Rendering performance: hydration mismatches, long lists, static JSX, SVG precision, resource hints, script loading.
-7. JavaScript performance: repeated lookups, array passes, storage reads, layout thrashing, sort/min-max choices.
-8. Advanced patterns: one-time initialization, stable callback refs, effect events.
-
-## Reference
-
-- Full compiled guide: `references/full-guide.md`
-- Original project: https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices
+Identify the slow path. Check request waterfalls and bundle size first, then server work, client fetching, re-renders, rendering and JS costs.
+Search [the Vercel guide](references/full-guide.md) by heading or rule ID and read only the matching section. Compare the same interaction before and after the change.
+[Source](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices)
